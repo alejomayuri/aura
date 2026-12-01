@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { uploadToCloudinary, deleteImageFromCloudinary } from "@/app/services/cloudinaryService";
 
 export function useMainImageModal(portfolioData, setPortfolioData, onSave) {
@@ -9,20 +9,49 @@ export function useMainImageModal(portfolioData, setPortfolioData, onSave) {
   const [uploading, setUploading] = useState(false);
   const [localPreview, setLocalPreview] = useState(null);
 
-  const currentImageDisplay = localPreview !== null 
-    ? localPreview 
-    : (portfolioData?.mainImage || portfolioData?.imagen || portfolioData?.image);
+  const objectUrlRef = useRef(null);
+
+  const revokeTempPreviewUrl = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeTempPreviewUrl();
+    };
+  }, []);
+
+  const currentImageDisplay =
+    localPreview !== null
+      ? localPreview
+      : portfolioData?.mainImage || portfolioData?.imagen || portfolioData?.image;
 
   const handleModalFileSelect = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
+
+    revokeTempPreviewUrl();
+    const previewUrl = URL.createObjectURL(file);
+    objectUrlRef.current = previewUrl;
+
     setModalTempFile(file);
-    setModalTempPreview(URL.createObjectURL(file));
+    setModalTempPreview(previewUrl);
+    setModalRemoveImage(false);
+  };
+
+  const closeModal = () => {
+    revokeTempPreviewUrl();
+    setIsImageModalOpen(false);
+    setModalTempFile(null);
+    setModalTempPreview(null);
     setModalRemoveImage(false);
   };
 
   const handleConfirmImageSelection = async () => {
-    let updatedData = { ...portfolioData };
+    const updatedData = { ...portfolioData };
     const previousImage = currentImageDisplay;
 
     if (modalRemoveImage) {
@@ -32,8 +61,6 @@ export function useMainImageModal(portfolioData, setPortfolioData, onSave) {
 
       setLocalPreview("");
       updatedData.mainImage = "";
-      updatedData.imagen = "";
-      updatedData.image = "";
       setPortfolioData(updatedData);
 
       closeModal();
@@ -42,13 +69,13 @@ export function useMainImageModal(portfolioData, setPortfolioData, onSave) {
         await onSave(updatedData);
       }
       return;
-    } 
-    
+    }
+
     if (modalTempFile) {
       setUploading(true);
       const finalImageUrl = await uploadToCloudinary(modalTempFile);
       setUploading(false);
-      
+
       if (finalImageUrl) {
         if (previousImage) {
           await deleteImageFromCloudinary(previousImage);
@@ -56,8 +83,6 @@ export function useMainImageModal(portfolioData, setPortfolioData, onSave) {
 
         setLocalPreview(finalImageUrl);
         updatedData.mainImage = finalImageUrl;
-        updatedData.imagen = finalImageUrl;
-        updatedData.image = finalImageUrl;
         setPortfolioData(updatedData);
 
         if (typeof onSave === "function") {
@@ -67,13 +92,6 @@ export function useMainImageModal(portfolioData, setPortfolioData, onSave) {
     }
 
     closeModal();
-  };
-
-  const closeModal = () => {
-    setIsImageModalOpen(false);
-    setModalTempFile(null);
-    setModalTempPreview(null);
-    setModalRemoveImage(false);
   };
 
   return {

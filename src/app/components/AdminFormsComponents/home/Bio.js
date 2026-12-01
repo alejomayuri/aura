@@ -1,36 +1,70 @@
 'use client';
-import React from 'react';
-import { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 
-export const Bio = ({ portfolioData, setPortfolioData, isEditingBio, setIsEditingBio, onSave, saving, 
-  stableLinks, stablePages, }) => {
-
+export const Bio = ({
+  portfolioData,
+  setPortfolioData,
+  isEditingBio,
+  setIsEditingBio,
+  onSave,
+}) => {
   const [loading, setLoading] = useState(false);
+  const initialBioRef = useRef(portfolioData?.description ?? "");
+  const isFinishingRef = useRef(false);
+
+  useEffect(() => {
+    if (isEditingBio) {
+      initialBioRef.current = portfolioData?.description ?? "";
+      isFinishingRef.current = false;
+    }
+  }, [isEditingBio]);
 
   const handleSaveBio = async () => {
+    if (isFinishingRef.current) return;
+    isFinishingRef.current = true;
+
     setIsEditingBio(false);
+
+    const currentBio = portfolioData?.description ?? "";
+    if (currentBio === initialBioRef.current) {
+      isFinishingRef.current = false;
+      return;
+    }
+
+    initialBioRef.current = currentBio;
     setLoading(true);
+
     const updatedData = {
       ...portfolioData,
-      socialLinks: stableLinks,
-      pages: stablePages,
+      description: currentBio,
     };
 
-    if (typeof onSave === "function") {
-      await onSave(updatedData);
+    try {
+      if (typeof onSave === "function") {
+        await onSave(updatedData);
+      }
+    } finally {
+      setLoading(false);
+      isFinishingRef.current = false;
     }
-    setLoading(false);
   };
 
   const handleAlignChange = async (align) => {
+    const currentAlign = portfolioData?.bioAlign || "left";
+    if (align === currentAlign) {
+      return;
+    }
+
     const newPortfolioData = { ...portfolioData, bioAlign: align };
     setPortfolioData(newPortfolioData);
-    if (typeof onSave === "function") {
-      await onSave({
-        ...newPortfolioData,
-        socialLinks: stableLinks,
-        pages: stablePages,
-      });
+
+    setLoading(true);
+    try {
+      if (typeof onSave === "function") {
+        await onSave(newPortfolioData);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -42,22 +76,24 @@ export const Bio = ({ portfolioData, setPortfolioData, isEditingBio, setIsEditin
             rows="3"
             autoFocus
             value={portfolioData?.description || ""}
-            onChange={(e) => setPortfolioData({ ...portfolioData, description: e.target.value })}
+            onChange={(e) =>
+              setPortfolioData({ ...portfolioData, description: e.target.value })
+            }
             onBlur={(e) => {
-              if (!e.currentTarget.parentElement?.parentElement?.contains(e.relatedTarget)) {
+              if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) {
                 handleSaveBio();
               }
             }}
-            onKeyDown={(e) => { 
-              if (e.key === 'Enter') { 
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
                 e.preventDefault();
-                handleSaveBio(); 
-              } 
+                e.currentTarget.blur();
+              }
             }}
             className="w-full bg-white border border-purple-100 rounded-lg px-4 py-3 text-sm text-slate-900 focus:outline-none focus:border-black resize-none shadow-sm text-left"
             placeholder="Escribe una breve bio o descripción para tu portfolio..."
           />
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 pt-1">
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
@@ -104,24 +140,40 @@ export const Bio = ({ portfolioData, setPortfolioData, isEditingBio, setIsEditin
               </svg>
             </button>
           </div>
-        </>) : (
+        </>
+      ) : (
         <div
           onClick={() => loading || setIsEditingBio(true)}
           className="w-full px-1 py-1 text-sm text-slate-900 cursor-pointer transition hover:underline decoration-slate-900 underline-offset-4"
         >
           {portfolioData?.description || (
-            <span className="text-slate-400 italic">Escribe una breve bio o descripción para tu portfolio...</span>
+            <span className="text-slate-400 italic">
+              Escribe una breve bio o descripción para tu portfolio...
+            </span>
           )}
         </div>
       )}
-      {
-        loading && (
-          <svg className="w-5 h-5 animate-spin text-purple-600 shrink-0 ml-1" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-        )
-      }
+      {loading && (
+        <svg
+          className="w-5 h-5 animate-spin text-purple-600 shrink-0 ml-1 mt-1"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          ></circle>
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+          ></path>
+        </svg>
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { getPortfolioData, savePortfolioData } from "@/lib/db";
@@ -10,12 +10,12 @@ export function usePortfolioSync() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
-  
+
   const [portfolioData, setPortfolioData] = useState({
     title: "",
     mainImage: "",
     template: "minimal",
-    pages: [] 
+    pages: [],
   });
 
   const router = useRouter();
@@ -30,7 +30,7 @@ export function usePortfolioSync() {
         if (data) {
           setPortfolioData((prev) => ({
             ...prev,
-            ...data
+            ...data,
           }));
         }
         setCheckingAuth(false);
@@ -42,34 +42,43 @@ export function usePortfolioSync() {
   }, [router]);
 
   // Función unificada para guardar en Firebase con feedback visual automático
-  const handleSave = async (dataToSave = portfolioData) => {
-    if (!user) return false;
-    setSaving(true);
-    setSaveMessage("");
+  const handleSave = useCallback(
+    async (dataToSave = portfolioData) => {
+      if (!user) return false;
+      setSaving(true);
+      setSaveMessage("");
 
-    const success = await savePortfolioData(user.uid, dataToSave);
-    setSaving(false);
+      const success = await savePortfolioData(user.uid, dataToSave);
+      setSaving(false);
 
-    if (success) {
-      setSaveMessage("¡Guardado con éxito!");
-      setTimeout(() => setSaveMessage(""), 3000);
-      return true;
-    } else {
-      setSaveMessage("Error al guardar.");
-      return false;
-    }
-  };
+      if (success) {
+        setSaveMessage("¡Guardado con éxito!");
+        setTimeout(() => setSaveMessage(""), 3000);
+        return true;
+      } else {
+        setSaveMessage("Error al guardar.");
+        return false;
+      }
+    },
+    [user, portfolioData]
+  );
 
   // Función para actualizar el estado local y opcionalmente persistir de inmediato
-  const updatePortfolio = (updater, shouldSave = true) => {
-    setPortfolioData((prev) => {
-      const nextData = typeof updater === "function" ? updater(prev) : { ...prev, ...updater };
+  const updatePortfolio = useCallback(
+    (updater, shouldSave = true) => {
+      const nextData =
+        typeof updater === "function"
+          ? updater(portfolioData)
+          : { ...portfolioData, ...updater };
+
+      setPortfolioData(nextData);
+
       if (shouldSave) {
-        handleSave(nextData);
+        void handleSave(nextData);
       }
-      return nextData;
-    });
-  };
+    },
+    [portfolioData, handleSave]
+  );
 
   return {
     user,

@@ -15,6 +15,7 @@ export default function SocialLinksModal({
   handleAddLink,
   stableLinks,
   handleReorder,
+  handleDragEndSave,
   deleteConfirmUid,
   setDeleteConfirmUid,
   portfolioData,
@@ -25,10 +26,18 @@ export default function SocialLinksModal({
 }) {
   if (typeof window === "undefined") return null;
 
+  const triggerDragEndSave = () => {
+    if (typeof handleDragEndSave === "function") {
+      handleDragEndSave(stableLinks);
+    } else if (typeof onSave === "function") {
+      onSave({ ...portfolioData, socialLinks: stableLinks });
+    }
+  };
+
   return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div 
+        <div
           onClick={onClose}
           className="fixed inset-0 w-screen h-screen z-[9999] flex items-center justify-center p-4 bg-black/60 overflow-y-auto cursor-pointer"
         >
@@ -41,7 +50,9 @@ export default function SocialLinksModal({
             className="bg-white rounded-2xl shadow-2xl border border-purple-100 w-full max-w-lg overflow-hidden p-6 space-y-5 my-auto cursor-default max-h-[90vh] flex flex-col"
           >
             <div className="flex items-center justify-between shrink-0 mb-1">
-              <h3 className="text-lg font-semibold text-slate-900 mb-0">Configurar Redes Sociales</h3>
+              <h3 className="text-lg font-semibold text-slate-900 mb-0">
+                Configurar Redes Sociales
+              </h3>
               <button
                 type="button"
                 onClick={onClose}
@@ -61,8 +72,17 @@ export default function SocialLinksModal({
                   onClick={() => setShowAddSocialForm(true)}
                   className="w-full bg-black text-white border border-black py-2.5 rounded-xl text-sm font-medium transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <svg className="w-4 h-4 stroke-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                  <svg
+                    className="w-4 h-4 stroke-2"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 4v16m8-8H4"
+                    />
                   </svg>
                   Añadir red social
                 </button>
@@ -73,11 +93,11 @@ export default function SocialLinksModal({
                     autoFocus
                     value={newLinkUrl}
                     onChange={(e) => setNewLinkUrl(e.target.value)}
-                    onKeyDown={(e) => { 
-                      if (e.key === 'Enter') { 
-                        e.preventDefault(); 
-                        handleAddLink(); 
-                      } 
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddLink();
+                      }
                     }}
                     className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-black shadow-sm"
                     placeholder="Ej. https://instagram.com/tu_usuario"
@@ -95,9 +115,9 @@ export default function SocialLinksModal({
 
             <div className="overflow-y-auto pr-1 space-y-2 flex-1 min-h-0">
               {stableLinks.length > 0 ? (
-                <Reorder.Group 
-                  axis="y" 
-                  values={stableLinks} 
+                <Reorder.Group
+                  axis="y"
+                  values={stableLinks}
                   onReorder={handleReorder}
                   className="space-y-2.5 list-none"
                 >
@@ -115,6 +135,7 @@ export default function SocialLinksModal({
                         setPortfolioData={setPortfolioData}
                         isConfirmingDelete={isConfirmingDelete}
                         setDeleteConfirmUid={setDeleteConfirmUid}
+                        onDragEndSave={triggerDragEndSave}
                         onSave={onSave}
                       />
                     );
@@ -129,29 +150,39 @@ export default function SocialLinksModal({
 
             <div className="shrink-0 pt-3 space-y-2.5">
               <h3 className="text-lg font-semibold mb-1 text-slate-900">Ubicación</h3>
-              <span className="text-sm text-slate-600">Selecciona la ubicación de las redes sociales en tu página.</span>
-              
+              <span className="text-sm text-slate-600">
+                Selecciona la ubicación de las redes sociales en tu página.
+              </span>
+
               <div className="flex flex-col space-y-2">
-                <label 
+                <label
                   onClick={() => handleChangeSocialPosition("top")}
                   className="flex items-center text-slate-900 gap-3 py-6 rounded-xl mb-0 cursor-pointer transition-all"
                 >
-                  <div className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-all ${
-                    socialPosition === "top" ? "border-black" : "border-slate-300"
-                  }`}>
-                    {socialPosition === "top" && <div className="w-3 h-3 rounded-full bg-black" />}
+                  <div
+                    className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                      socialPosition === "top" ? "border-black" : "border-slate-300"
+                    }`}
+                  >
+                    {socialPosition === "top" && (
+                      <div className="w-3 h-3 rounded-full bg-black" />
+                    )}
                   </div>
                   <span className="text-md font-medium">Arriba</span>
                 </label>
 
-                <label 
+                <label
                   onClick={() => handleChangeSocialPosition("bottom")}
                   className="flex items-center text-slate-900 gap-3 rounded-xl cursor-pointer transition-all"
                 >
-                  <div className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-all ${
-                    socialPosition === "bottom" ? "border-black" : "border-slate-300"
-                  }`}>
-                    {socialPosition === "bottom" && <div className="w-3 h-3 rounded-full bg-black" />}
+                  <div
+                    className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                      socialPosition === "bottom" ? "border-black" : "border-slate-300"
+                    }`}
+                  >
+                    {socialPosition === "bottom" && (
+                      <div className="w-3 h-3 rounded-full bg-black" />
+                    )}
                   </div>
                   <span className="text-md font-medium">Abajo</span>
                 </label>

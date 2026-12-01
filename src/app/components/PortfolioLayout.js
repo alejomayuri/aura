@@ -95,6 +95,7 @@ export default function PortfolioLayout({
   const pathname = usePathname();
 
   const slugPart = portfolioData?.slug ? `/${portfolioData.slug}` : pathname || "";
+  const homeHref = portfolioData?.slug ? `/${portfolioData.slug}` : "/";
   const shareUrl =
     typeof window !== "undefined" ? `${window.location.origin}${slugPart}` : slugPart;
 
@@ -122,7 +123,7 @@ export default function PortfolioLayout({
   // Verificación: Solo se muestra en páginas de portfolio, excluyendo /admin y home
   const isPortfolioPage = pathname && pathname !== "/" && !pathname.includes("/admin");
 
-  const imageSrc = portfolioData?.mainImage || portfolioData?.imagen || portfolioData?.image;
+  const imageSrc = portfolioData?.mainImage;
   const titleAlign = portfolioData?.titleAlign || "center";
   const alignmentClasses = getAlignClass(titleAlign);
 
@@ -577,16 +578,20 @@ export default function PortfolioLayout({
           }}
         >
           {/* Botón Menú Hamburguesa */}
-          <button
-            onClick={() => setIsMenuOpen(true)}
-            className="fixed top-5 right-5 z-50 w-8 h-8 flex items-center justify-center bg-white border border-black/10 rounded-full hover:scale-105 transition-all cursor-pointer"
-          >
-            <div className="flex flex-col gap-1 w-4">
-              <div className="w-4 h-0.5 bg-black"></div>
-              <div className="w-4 h-0.5 bg-black"></div>
-              <div className="w-4 h-0.5 bg-black"></div>
-            </div>
-          </button>
+          <div className="fixed top-5 md:top-15 left-1/2 -translate-x-1/2 z-50 w-full max-w-xl flex justify-end pr-8 pointer-events-none">
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen(true)}
+              aria-label="Abrir menú"
+              className="pointer-events-auto w-8 h-8 flex items-center justify-center bg-white border border-black/10 rounded-full hover:scale-105 transition-all cursor-pointer"
+            >
+              <div className="flex flex-col gap-1 w-4">
+                <div className="w-4 h-0.5 bg-black"></div>
+                <div className="w-4 h-0.5 bg-black"></div>
+                <div className="w-4 h-0.5 bg-black"></div>
+              </div>
+            </button>
+          </div>
 
           {/* CABECERA GLOBAL COMÚN (Imagen, Título, Bio y Redes Top) */}
           <div className={styles.headerLayout}>
@@ -611,12 +616,13 @@ export default function PortfolioLayout({
             </div>
 
             <div className={`px-4 w-full px-5 flex flex-col ${styles.textContainer}`}>
-              <h1
-                className={`w-full ${styles.title} text-[1.5rem] ${alignmentClasses} mb-1`}
+              <Link
+                href={homeHref}
+                className={`w-full ${styles.title} text-[1.5rem] ${alignmentClasses} mb-1 cursor-pointer hover:opacity-80 transition-opacity`}
                 style={{ color: pageColors?.titleColor || "#000000" }}
               >
                 {portfolioData?.title || "Tu Título Aquí"}
-              </h1>
+              </Link>
               <p
                 className={`w-full whitespace-pre-wrap ${styles.description} text-[16px]/5.5 ${bioAlignmentClasses}`}
                 style={{ color: pageColors?.textColor || "#000000" }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Reorder, AnimatePresence, motion } from "framer-motion";
 import DeleteButton from "../ui/DeleteButton";
 import DragIcon from "../ui/DragIcon";
@@ -28,20 +28,21 @@ export default function StoreCardItem({
 
   const hasPrice = item.price !== null && item.price !== undefined;
 
-  console.log("item", item)
+  const [discountType, setDiscountType] = useState(item.discountType || "amount");
 
-  // Tipo de descuento actual ("amount" o "percentage")
-  const [discountType, setDiscountType] = useState(item.discountType || "amount"); 
-
-  // Valores independientes para monto y porcentaje
   const [amountValue, setAmountValue] = useState(
-    item.discountType === "amount" ? (item.discountValue ?? item.discountPrice ?? 0) : 0
+    item.discountType === "amount"
+      ? (item.discountValue ?? item.discountPrice ?? 0)
+      : 0
   );
   const [percentageValue, setPercentageValue] = useState(
     item.discountType === "percentage" ? (item.discountValue ?? 0) : 0
   );
 
-  const currentInputValue = discountType === "amount" ? amountValue : percentageValue;
+  const isSavingOfferRef = useRef(false);
+
+  const currentInputValue =
+    discountType === "amount" ? amountValue : percentageValue;
 
   const handleInputChange = (val) => {
     if (discountType === "amount") {
@@ -55,33 +56,46 @@ export default function StoreCardItem({
     setDiscountType(newType);
   };
 
-  const handleSaveOffer = (e) => {
+  const handleSaveOffer = async (e) => {
     e.preventDefault();
+    if (isSavingOfferRef.current) return;
+
     const val = Number(currentInputValue) || 0;
-    
+    const originalPrice = Number(item.price || 0);
+
     let finalDiscountPrice = 0;
     let finalDiscountValue = 0;
 
     if (val > 0) {
       if (discountType === "percentage") {
         finalDiscountValue = val;
-        const originalPrice = Number(item.price || 0);
-        finalDiscountPrice = Math.max(0, originalPrice - (originalPrice * (val / 100)));
+        finalDiscountPrice = Math.max(
+          0,
+          originalPrice - originalPrice * (val / 100)
+        );
       } else {
         finalDiscountValue = val;
-        finalDiscountPrice = val;
+        finalDiscountPrice = Math.max(0, val);
       }
     }
 
-    if (typeof onUpdateOffer === "function") {
-      onUpdateOffer(item.id, {
-        isOnSale: val > 0,
-        discountType,
-        discountValue: finalDiscountValue,
-        discountPrice: Number(finalDiscountPrice.toFixed(2)),
-      });
-    }
+    const nextOfferData = {
+      isOnSale: val > 0,
+      discountType,
+      discountValue: finalDiscountValue,
+      discountPrice: Number(finalDiscountPrice.toFixed(2)),
+    };
+
     setIsOfferOpen(false);
+
+    if (typeof onUpdateOffer === "function") {
+      isSavingOfferRef.current = true;
+      try {
+        await onUpdateOffer(item.id, nextOfferData);
+      } finally {
+        isSavingOfferRef.current = false;
+      }
+    }
   };
 
   return (
@@ -95,18 +109,14 @@ export default function StoreCardItem({
       transition={{ duration: 0.2 }}
       className="list-none bg-white border border-slate-300 p-3.5 rounded-xl cursor-grab active:cursor-grabbing shadow-sm"
     >
-      {/* Contenedor principal con items-center para fijarlo arriba */}
       <div className="flex items-center gap-3">
-        {/* 1. Bloque de arrastre alineado arriba */}
         <div className="pt-1 shrink-0">
           <DragIcon />
         </div>
 
-        {/* 2. Bloque derecho que agrupa la info, imagen y acciones */}
         <div className="flex flex-col gap-3 overflow-hidden w-full">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 overflow-hidden flex-1 min-w-0">
-              {/* Imagen Preview del producto (a la izquierda de la info, como lo tenías) */}
               {item.thumbnail ? (
                 <img
                   src={item.thumbnail}
@@ -119,9 +129,7 @@ export default function StoreCardItem({
                 </div>
               )}
 
-              {/* Información del producto */}
               <div className="flex-1 min-w-0 pr-1">
-                {/* Título editable mediante el patrón centralizado con LinkItem */}
                 {isEditing ? (
                   <div className="flex items-center gap-2">
                     <input
@@ -131,8 +139,13 @@ export default function StoreCardItem({
                       onChange={(e) => setTempTitle(e.target.value)}
                       onBlur={() => handleSaveTitle(item.id)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSaveTitle(item.id);
-                        if (e.key === "Escape") setEditingTitleId(null);
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          e.target.blur();
+                        }
+                        if (e.key === "Escape") {
+                          setEditingTitleId(null);
+                        }
                       }}
                       className="w-full text-sm font-medium text-slate-800 focus:outline-none"
                     />
@@ -157,23 +170,27 @@ export default function StoreCardItem({
                     item.isOnSale && item.discountPrice > 0 ? (
                       <div className="flex items-center gap-1.5">
                         <span className="line-through text-slate-400">
-                          {item.currency || "S/"} {Number(item.price || 0).toFixed(2)}
+                          {item.currency || "S/"}{" "}
+                          {Number(item.price || 0).toFixed(2)}
                         </span>
                         <span className="font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">
-                          {item.currency || "S/"} {Number(item.discountPrice).toFixed(2)}
-                          {item.discountType === "percentage" && item.discountValue ? ` (-${item.discountValue}%)` : ""}
+                          {item.currency || "S/"}{" "}
+                          {Number(item.discountPrice).toFixed(2)}
+                          {item.discountType === "percentage" &&
+                          item.discountValue
+                            ? ` (-${item.discountValue}%)`
+                            : ""}
                         </span>
                       </div>
                     ) : (
                       <span className="text-sm font-medium text-slate-700">
-                        {item.currency || "S/"} {Number(item.price || 0).toFixed(2)}
+                        {item.currency || "S/"}{" "}
+                        {Number(item.price || 0).toFixed(2)}
                       </span>
                     )
                   ) : null}
 
-                  {hasPrice && (
-                    <span>·</span>
-                  )}
+                  {hasPrice && <span>·</span>}
 
                   <span className="bg-slate-100 px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-600 truncate max-w-[120px]">
                     {item.category || "General"}
@@ -189,14 +206,17 @@ export default function StoreCardItem({
             </div>
           </div>
 
-          {/* Fila inferior dentro del bloque derecho: Todos los íconos juntos (Estrella con color original, Oferta, Switch y Tachito) */}
-          <div className="flex items-center gap-3 text-xs" onClick={(e) => e.stopPropagation()}>
-            {/* Botón de Destacar (Estrella con su color amarillo original) */}
+          <div
+            className="flex items-center gap-3 text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               type="button"
               onClick={() => onToggleFeatured && onToggleFeatured(item.id)}
               className={`cursor-pointer transition-all p-1 ${
-                isFeatured ? "text-black" : "text-slate-400 hover:text-slate-700"
+                isFeatured
+                  ? "text-black"
+                  : "text-slate-400 hover:text-slate-700"
               }`}
               title={isFeatured ? "Quitar destacado" : "Destacar producto"}
             >
@@ -204,7 +224,7 @@ export default function StoreCardItem({
                 className="w-5 h-5"
                 fill={isFeatured ? "currentColor" : "none"}
                 viewBox="0 0 24 24"
-                stroke={isFeatured ? "currentColor" : "currentColor"}
+                stroke="currentColor"
                 strokeWidth="1.5"
               >
                 <path
@@ -215,7 +235,6 @@ export default function StoreCardItem({
               </svg>
             </button>
 
-            {/* Botón de Oferta (Desactivado si no tiene precio) */}
             <button
               type="button"
               disabled={!hasPrice}
@@ -225,20 +244,33 @@ export default function StoreCardItem({
                 setDeleteConfirmId(null);
               }}
               className={`transition-all ${
-                !hasPrice 
-                  ? "opacity-30 cursor-not-allowed text-slate-400" 
-                  : item.isOnSale 
-                    ? "text-purple-600 cursor-pointer" 
-                    : "text-slate-400 hover:text-black cursor-pointer"
+                !hasPrice
+                  ? "opacity-30 cursor-not-allowed text-slate-400"
+                  : item.isOnSale
+                  ? "text-purple-600 cursor-pointer"
+                  : "text-slate-400 hover:text-black cursor-pointer"
               }`}
-              title={hasPrice ? "Configurar oferta" : "Añade un precio para configurar ofertas"}
+              title={
+                hasPrice
+                  ? "Configurar oferta"
+                  : "Añade un precio para configurar ofertas"
+              }
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+                />
               </svg>
             </button>
 
-            {/* Switch de Activo/Oculto */}
             <label className="relative inline-flex items-center cursor-pointer ml-1">
               <input
                 type="checkbox"
@@ -249,7 +281,6 @@ export default function StoreCardItem({
               <div className="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
             </label>
 
-            {/* Botón de eliminar / Tachito */}
             <DeleteButton
               isOpen={isDeleteOpen}
               onClick={() => {
@@ -259,7 +290,6 @@ export default function StoreCardItem({
             />
           </div>
 
-          {/* Panel desplegable de ofertas */}
           <AnimatePresence>
             {isOfferOpen && hasPrice && (
               <motion.form
@@ -270,13 +300,17 @@ export default function StoreCardItem({
                 className="overflow-hidden bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5 mt-1"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-800">Tipo de descuento</span>
+                  <span className="text-xs font-semibold text-slate-800">
+                    Tipo de descuento
+                  </span>
                   <div className="flex bg-slate-200 p-0.5 rounded-lg text-[11px] font-medium">
                     <button
                       type="button"
                       onClick={() => handleTypeChange("amount")}
                       className={`px-2 py-1 rounded-md transition cursor-pointer ${
-                        discountType === "amount" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                        discountType === "amount"
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       Monto ({item.currency || "S/"})
@@ -285,7 +319,9 @@ export default function StoreCardItem({
                       type="button"
                       onClick={() => handleTypeChange("percentage")}
                       className={`px-2 py-1 rounded-md transition cursor-pointer ${
-                        discountType === "percentage" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                        discountType === "percentage"
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       Porcentaje (%)
@@ -295,7 +331,9 @@ export default function StoreCardItem({
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-slate-700 block">
-                    {discountType === "amount" ? "Precio final de descuento" : "Porcentaje de descuento"}
+                    {discountType === "amount"
+                      ? "Precio final de descuento"
+                      : "Porcentaje de descuento"}
                   </label>
                   <div className="flex items-center bg-white border border-slate-200 rounded-lg overflow-hidden focus-within:border-slate-900">
                     <input
@@ -307,11 +345,11 @@ export default function StoreCardItem({
                       className="w-full bg-transparent px-3 py-1.5 text-xs text-slate-900 focus:outline-none"
                     />
                     <span className="px-3 bg-slate-50 border-l border-slate-200 text-xs text-slate-500 font-medium py-1.5">
-                      {discountType === "amount" ? (item.currency || "S/") : "%"}
+                      {discountType === "amount" ? item.currency || "S/" : "%"}
                     </span>
                   </div>
                   <span className="text-[10px] text-slate-400 block">
-                    * Si el valor es 0, la oferta se desactivará.
+                    Si el valor es 0, la oferta se desactivará.
                   </span>
                 </div>
 
@@ -334,7 +372,6 @@ export default function StoreCardItem({
             )}
           </AnimatePresence>
 
-          {/* Panel desplegable de confirmación de eliminación */}
           <AnimatePresence>
             {isDeleteOpen && (
               <motion.div

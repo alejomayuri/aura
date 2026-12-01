@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Reorder, AnimatePresence, motion } from 'framer-motion';
 import DeleteButton from '../ui/DeleteButton';
 import DragIcon from '../ui/DragIcon';
@@ -17,31 +17,43 @@ export const GalleryItem = ({
   handleDeleteItem,
   handleUpdateItemTitle,
 }) => {
-  // 1. Mantenemos el estado local y un registro del título anterior
-  const [localTitle, setLocalTitle] = useState(item.title || "");
-  const [prevTitle, setPrevTitle] = useState(item.title || "");
+  const currentPropTitle = item.title || "";
+  const [localTitle, setLocalTitle] = useState(currentPropTitle);
+  const [prevTitle, setPrevTitle] = useState(currentPropTitle);
+  const isSavingTitleRef = useRef(false);
 
-  // 2. Si item.title cambió desde el padre, actualizamos localTitle en el render
-  if ((item.title || "") !== prevTitle) {
-    setPrevTitle(item.title || "");
-    setLocalTitle(item.title || "");
+  if (currentPropTitle !== prevTitle) {
+    setPrevTitle(currentPropTitle);
+    setLocalTitle(currentPropTitle);
   }
 
-  /**
-   * Guarda el título cuando cambia el valor al desenfocar o presionar Enter
-   */
-  const saveTitleChange = () => {
+  useEffect(() => {
+    isSavingTitleRef.current = false;
+  }, [currentPropTitle]);
+
+  const saveTitleChange = async () => {
+    if (isSavingTitleRef.current || isThisItemSaving) return;
+
     const trimmedTitle = localTitle.trim();
-    if (trimmedTitle !== (item.title || "") && typeof handleUpdateItemTitle === 'function') {
-      handleUpdateItemTitle(galleryId, item.id, trimmedTitle);
+    if (trimmedTitle === currentPropTitle) {
+      setLocalTitle(currentPropTitle);
+      return;
+    }
+
+    if (typeof handleUpdateItemTitle === 'function') {
+      isSavingTitleRef.current = true;
+      setLocalTitle(trimmedTitle);
+      try {
+        await handleUpdateItemTitle(galleryId, item.id, trimmedTitle);
+      } finally {
+        isSavingTitleRef.current = false;
+      }
     }
   };
 
-  /**
-   * Desencadena el desenfoque al presionar Enter
-   */
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
+      e.preventDefault();
       e.target.blur();
     }
   };
@@ -56,17 +68,14 @@ export const GalleryItem = ({
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 overflow-hidden flex-1 min-w-0">
-            {/* Ícono de arrastre */}
             <DragIcon />
 
-            {/* Imagen Preview */}
             <img
               src={item.url}
               alt={item.title || "Preview"}
               className="w-16 h-16 rounded-lg object-cover shrink-0 border border-slate-200 shadow-sm"
             />
 
-            {/* Campo de texto para editar el Título */}
             <div className="flex-1 min-w-0 pr-1">
               <input
                 type="text"
@@ -80,7 +89,6 @@ export const GalleryItem = ({
               />
             </div>
 
-            {/* Spinner de guardado por item */}
             {isThisItemSaving && (
               <svg
                 className="w-5 h-5 animate-spin text-purple-600 shrink-0 ml-1"
@@ -104,7 +112,6 @@ export const GalleryItem = ({
             )}
           </div>
 
-          {/* Acciones */}
           <div className="flex items-center gap-3 shrink-0">
             <label className="relative inline-flex items-center cursor-pointer">
               <input

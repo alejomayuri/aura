@@ -183,7 +183,12 @@ export default function MyLightjaus({ portfolioData: initialPortfolioData, user 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12 font-['Poppins']">
       {/* 1. SECCIÓN SUPERIOR: Bienvenida y Enlace Público */}
-      <div className="bg-white py-6 sm:py-8 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: "easeOut" }}
+        className="bg-white py-6 sm:py-8 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-6"
+      >
         <div className="space-y-1">
           <h2 className="text-xl sm:text-2xl font-black font-semibold tracking-tight text-slate-900">
             Hola de nuevo, {slug}
@@ -206,10 +211,15 @@ export default function MyLightjaus({ portfolioData: initialPortfolioData, user 
             <Share2 className="w-4 h-4" /> Compartir
           </button>
         </div>
-      </div>
+      </motion.div>
 
       {/* 2. GRID DE VALOR: Métricas Clave e Insights de la Semana */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, delay: 0.06, ease: "easeOut" }}
+        className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+      >
         {/* Columna Izquierda & Centro: Resumen de la Semana */}
         <WeeklySummary
           pagesList={pagesList}
@@ -223,13 +233,19 @@ export default function MyLightjaus({ portfolioData: initialPortfolioData, user 
 
         {/* Columna Derecha: Actualizaciones */}
         <UpdatesAndTips />
-      </div>
+      </motion.div>
 
       {/* 3. SECCIÓN INFERIOR: Gráfico de Rendimiento Detallado */}
-      <TrafficEvolutionChart
-        pagesList={pagesList}
-        eventsList={eventsList}
-      />
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, delay: 0.12, ease: "easeOut" }}
+      >
+        <TrafficEvolutionChart
+          pagesList={pagesList}
+          eventsList={eventsList}
+        />
+      </motion.div>
 
       {/* Modal de Compartir renderizado mediante Portal */}
       {mounted &&

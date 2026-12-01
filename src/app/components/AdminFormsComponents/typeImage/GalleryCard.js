@@ -1,8 +1,54 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { Reorder, AnimatePresence, motion } from "framer-motion";
-import { GalleryItem } from "@/app/components/AdminFormsComponents/typeImage/GalleryItem"; 
+import { GalleryItem } from "@/app/components/AdminFormsComponents/typeImage/GalleryItem";
 import DeleteButton from "../ui/DeleteButton";
 import DragIcon from "../ui/DragIcon";
+
+const LAYOUT_OPTIONS = [
+  {
+    id: "column",
+    name: "Columna",
+    icon: (
+      <svg className="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <rect x="3" y="1" width="18" height="10" rx="1" strokeWidth="1" />
+        <rect x="3" y="13" width="18" height="10" rx="1" strokeWidth="1" />
+      </svg>
+    ),
+  },
+  {
+    id: "row",
+    name: "Fila",
+    icon: (
+      <svg className="w-16 h-9" fill="none" viewBox="0 0 44 24" stroke="currentColor">
+        <rect x="1.5" y="7" width="12" height="12" rx="1" strokeWidth="1" />
+        <rect x="16" y="7" width="12" height="12" rx="1" strokeWidth="1" />
+        <rect x="30.5" y="7" width="12" height="12" rx="1" strokeWidth="1" />
+      </svg>
+    ),
+  },
+  {
+    id: "carousel",
+    name: "Carrusel",
+    icon: (
+      <svg className="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <rect x="3" y="1" width="18" height="15" rx="1" strokeWidth="1" />
+        <line x1="2" y1="21" x2="22" y2="21" strokeWidth="1" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    id: "grid",
+    name: "Grid",
+    icon: (
+      <svg className="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <rect x="3" y="3" width="10" height="10" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="14" y="3" width="7" height="6" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="14" y="10.5" width="7" height="10.5" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="3" y="14" width="10" height="7" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+];
 
 export default function GalleryCard({
   gal,
@@ -30,75 +76,37 @@ export default function GalleryCard({
   const [editingTitle, setEditingTitle] = useState(gal.title);
   const [activeTab, setActiveTab] = useState("images");
 
+  const isSubmittingTitleRef = useRef(false);
+
   const isGalleryActive = gal.isActive !== false;
   const isGalleryDeleteOpen = deleteGalleryUid === gal.id;
   const currentLayout = gal.layout || "grid";
 
-  const onTitleSubmit = () => {
-    if (!isEditing) return;
+  const onTitleSubmit = async () => {
+    if (!isEditing || isSubmittingTitleRef.current) return;
+    isSubmittingTitleRef.current = true;
     setIsEditing(false);
-    
+
     const trimmedTitle = editingTitle.trim();
-    if (trimmedTitle && trimmedTitle !== gal.title) {
-      // Disparamos la actualización instantánea
-      handleUpdateGalleryTitle(gal.id, trimmedTitle);
-    } else {
-      setEditingTitle(gal.title);
+    try {
+      if (trimmedTitle && trimmedTitle !== gal.title) {
+        await handleUpdateGalleryTitle(gal.id, trimmedTitle);
+      } else {
+        setEditingTitle(gal.title);
+      }
+    } finally {
+      isSubmittingTitleRef.current = false;
     }
   };
 
   const tabButtonClasses = (tabName) => `
     px-3 py-1.5 text-xs font-medium rounded-t-lg transition-colors cursor-pointer
-    ${activeTab === tabName 
-      ? "bg-[#ededed] text-black border-b-2 border-black" 
-      : "text-slate-600"}
+    ${
+      activeTab === tabName
+        ? "bg-[#ededed] text-black border-b-2 border-black"
+        : "text-slate-600"
+    }
   `;
-
-  const layoutOptions = [
-    { 
-      id: "column", 
-      name: "Columna", 
-      icon: (
-        <svg className="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <rect x="3" y="1" width="18" height="10" rx="1" strokeWidth="1" />
-          <rect x="3" y="13" width="18" height="10" rx="1" strokeWidth="1" />
-        </svg>
-      )
-    },
-    { 
-      id: "row", 
-      name: "Fila", 
-      icon: (
-        <svg className="w-16 h-9" fill="none" viewBox="0 0 44 24" stroke="currentColor">
-          <rect x="1.5" y="7" width="12" height="12" rx="1" strokeWidth="1" />
-          <rect x="16" y="7" width="12" height="12" rx="1" strokeWidth="1" />
-          <rect x="30.5" y="7" width="12" height="12" rx="1" strokeWidth="1" />
-        </svg>
-      )
-    },
-    { 
-      id: "carousel", 
-      name: "Carrusel", 
-      icon: (
-        <svg className="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <rect x="3" y="1" width="18" height="15" rx="1" strokeWidth="1" />
-          <line x1="2" y1="21" x2="22" y2="21" strokeWidth="1" strokeLinecap="round" />
-        </svg>
-      )
-    },
-    { 
-      id: "grid", 
-      name: "Grid", 
-      icon: (
-        <svg className="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <rect x="3" y="3" width="10" height="10" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="14" y="3" width="7" height="6" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="14" y="10.5" width="7" height="10.5" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="3" y="14" width="10" height="7" rx="1.5" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
-    },
-  ];
 
   return (
     <Reorder.Item
@@ -141,6 +149,7 @@ export default function GalleryCard({
                 ) : (
                   <div
                     onClick={() => {
+                      isSubmittingTitleRef.current = false;
                       setEditingTitle(gal.title);
                       setIsEditing(true);
                     }}
@@ -155,7 +164,12 @@ export default function GalleryCard({
                       viewBox="0 0 24 24"
                       stroke="currentColor"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                      />
                     </svg>
                   </div>
                 )}
@@ -174,8 +188,8 @@ export default function GalleryCard({
                 type="button"
                 onClick={() => {
                   setModalGalleryId(gal.id);
-                  setModalTempFile(null);
-                  setModalTempPreview(null);
+                  if (typeof setModalTempFile === "function") setModalTempFile(null);
+                  if (typeof setModalTempPreview === "function") setModalTempPreview(null);
                   setDeleteGalleryUid(null);
                 }}
                 className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer shadow-sm bg-black text-white hover:bg-slate-800"
@@ -237,14 +251,14 @@ export default function GalleryCard({
 
           <div className="border-b border-slate-100">
             <div className="flex items-center gap-1">
-              <button 
+              <button
                 type="button"
                 className={tabButtonClasses("images")}
                 onClick={() => setActiveTab("images")}
               >
                 Imágenes
               </button>
-              <button 
+              <button
                 type="button"
                 className={tabButtonClasses("layouts")}
                 onClick={() => setActiveTab("layouts")}
@@ -312,25 +326,31 @@ export default function GalleryCard({
                 className="pt-2"
               >
                 <div className="grid grid-cols-4 gap-3">
-                  {layoutOptions.map((option) => {
+                  {LAYOUT_OPTIONS.map((option) => {
                     const isSelected = currentLayout === option.id;
 
                     return (
-                      <div 
+                      <div
                         key={option.id}
-                        onClick={() => handleSelectLayout && handleSelectLayout(gal.id, option.id)}
+                        onClick={() =>
+                          handleSelectLayout && handleSelectLayout(gal.id, option.id)
+                        }
                         className={`border-2 rounded-xl p-3 flex flex-col items-center gap-2.5 cursor-pointer transition-all text-center group ${
-                          isSelected 
-                            ? "border-black text-black" 
+                          isSelected
+                            ? "border-black text-black"
                             : "border-slate-200 text-slate-500"
                         }`}
                       >
                         <div className="h-11 w-full flex items-center justify-center transition-colors overflow-hidden">
                           {option.icon}
                         </div>
-                        <span className={`text-xs font-medium ${
-                          isSelected ? "text-black font-semibold" : "text-slate-800 group-hover:text-black"
-                        }`}>
+                        <span
+                          className={`text-xs font-medium ${
+                            isSelected
+                              ? "text-black font-semibold"
+                              : "text-slate-800 group-hover:text-black"
+                          }`}
+                        >
                           {option.name}
                         </span>
                       </div>
@@ -340,7 +360,6 @@ export default function GalleryCard({
               </motion.div>
             )}
           </AnimatePresence>
-
         </div>
       </div>
     </Reorder.Item>

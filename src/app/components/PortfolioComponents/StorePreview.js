@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -11,6 +12,11 @@ import {
   doc,
   updateDoc,
 } from "firebase/firestore";
+
+function isAdminRoute() {
+  if (typeof window === "undefined") return false;
+  return window.location.pathname.includes("/admin");
+}
 
 async function resolvePortfolioDocId(portfolioData, providedDocId) {
   if (providedDocId) return providedDocId;
@@ -42,7 +48,9 @@ async function trackStoreClick(
   page,
   clickedProduct
 ) {
-  if (!page?.id || !clickedProduct || typeof window === "undefined") return;
+  if (!page?.id || !clickedProduct || typeof window === "undefined" || isAdminRoute()) {
+    return;
+  }
 
   try {
     const docId = await resolvePortfolioDocId(portfolioData, portfolioDocId);
@@ -122,6 +130,9 @@ export default function StorePreview({
   iconsColor,
   home = false,
 }) {
+  const pathname = usePathname();
+  const isAdmin = Boolean(pathname?.includes("/admin")) || isAdminRoute();
+
   const items = page?.items || [];
   const categories =
     page?.categories?.length > 0 ? page.categories : ["General"];
@@ -145,6 +156,7 @@ export default function StorePreview({
   }
 
   const handleProductClick = (productItem) => {
+    if (isAdmin) return;
     void trackStoreClick(portfolioData, portfolioDocId, page, productItem);
   };
 

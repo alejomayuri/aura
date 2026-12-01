@@ -13,6 +13,11 @@ import {
   updateDoc,
 } from "firebase/firestore";
 
+function isAdminPathname() {
+  if (typeof window === "undefined") return false;
+  return window.location.pathname.includes("/admin");
+}
+
 async function resolvePortfolioDocId(portfolioData, providedDocId) {
   if (providedDocId) return providedDocId;
   if (portfolioData?.id) return portfolioData.id;
@@ -36,7 +41,7 @@ function getAudioSessionKey(docId, pageId, trackItem) {
 }
 
 async function trackAudioClick(portfolioData, portfolioDocId, page, trackItem) {
-  if (!page?.id || !trackItem || typeof window === "undefined") return;
+  if (!page?.id || !trackItem || typeof window === "undefined" || isAdminPathname()) return;
 
   try {
     const docId = await resolvePortfolioDocId(portfolioData, portfolioDocId);
@@ -113,6 +118,7 @@ export default function SoundPreview({
   const items = (page?.items || []).filter((item) => item.isActive !== false);
 
   const pathname = usePathname();
+  const isAdmin = Boolean(pathname?.includes("/admin")) || isAdminPathname();
   const isPortfolioPage =
     pathname && pathname !== "/" && !pathname.includes("/admin");
 
@@ -120,7 +126,9 @@ export default function SoundPreview({
   const [selectedTrackModal, setSelectedTrackModal] = useState(null);
 
   const handleTrackInteraction = (item, openModal = false) => {
-    void trackAudioClick(portfolioData, portfolioDocId, page, item);
+    if (!isAdmin) {
+      void trackAudioClick(portfolioData, portfolioDocId, page, item);
+    }
     if (openModal) {
       setSelectedTrackModal(item);
     }

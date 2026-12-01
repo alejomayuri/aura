@@ -1,27 +1,60 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import Title from "./AdminFormsComponents/Title";
 import PagesList from "./AdminFormsComponents/PagesList";
 import { contentTypes } from "@/app/config/contentTypes";
 
-export default function PagesManager({ portfolioData, setPortfolioData, onSave, onSelectPage }) {
+function buildSlug(value) {
+  return value
+    .toLowerCase()
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ñ/g, "n")
+    .replace(/[^\w\s-]/g, "")
+    .replace(/[\s_-]+/g, "-");
+}
+
+function getPagesOrderSignature(pages = []) {
+  return pages
+    .map((page, index) => page?.id || page?.uid || page?.slug || `${index}`)
+    .join("|");
+}
+
+export default function PagesManager({
+  portfolioData,
+  setPortfolioData,
+  onSave,
+  onSelectPage,
+}) {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [pageType, setPageType] = useState("image");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
-  
+
   const [showForm, setShowForm] = useState(false);
   const formRef = useRef(null);
 
   const localPages = portfolioData?.pages || [];
+  const pagesRef = useRef(localPages);
+  const latestOrderRef = useRef(getPagesOrderSignature(localPages));
 
-  // Manejo de clics fuera del formulario
+  useEffect(() => {
+    pagesRef.current = localPages;
+    latestOrderRef.current = getPagesOrderSignature(localPages);
+  }, [localPages]);
+
   useEffect(() => {
     function handleClickOutside(event) {
-      if (showForm && formRef.current && !formRef.current.contains(event.target)) {
+      if (
+        showForm &&
+        formRef.current &&
+        !formRef.current.contains(event.target)
+      ) {
         setShowForm(false);
       }
     }
@@ -39,42 +72,46 @@ export default function PagesManager({ portfolioData, setPortfolioData, onSave, 
   const handleTitleChange = (e) => {
     const value = e.target.value;
     setTitle(value);
-
-    const generatedSlug = value
-      .toLowerCase()
-      .trim()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/ñ/g, "n")
-      .replace(/[^\w\s-]/g, "")
-      .replace(/[\s_-]+/g, "-");  
-
-    setSlug(generatedSlug);
+    setSlug(buildSlug(value));
   };
 
-  // Sincronización optimizada utilizando la función global onSave
-  const syncAndSave = async (updatedPages, successMessage = null) => {
-    try {
-      const updatedData = { ...portfolioData, pages: updatedPages };
-      setPortfolioData(updatedData);
+  const syncAndSave = useCallback(
+    async (updatedPages, successMessage = null) => {
+      try {
+        pagesRef.current = updatedPages;
+        const updatedData = { ...portfolioData, pages: updatedPages };
+        setPortfolioData(updatedData);
 
-      if (typeof onSave === "function") {
-        await onSave(updatedData);
-      }
+        if (typeof onSave === "function") {
+          await onSave(updatedData);
+        }
 
-      if (successMessage) {
-        setSuccessMsg(successMessage);
+        latestOrderRef.current = getPagesOrderSignature(updatedPages);
+
+        if (successMessage) {
+          setSuccessMsg(successMessage);
+        }
+      } catch (err) {
+        console.error("Error al actualizar páginas:", err);
+        setError(`Error al guardar: ${err.message}`);
       }
-    } catch (err) {
-      console.error("Error al actualizar páginas:", err);
-      setError(`Error al guardar: ${err.message}`);
-    }
-  };
+    },
+    [portfolioData, setPortfolioData, onSave]
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim() || !slug.trim()) {
+    const trimmedTitle = title.trim();
+    const trimmedSlug = slug.trim();
+
+    if (!trimmedTitle || !trimmedSlug) {
       setError("Por favor completa el título y el slug.");
+      return;
+    }
+
+    const slugExists = localPages.some((p) => p.slug === trimmedSlug);
+    if (slugExists) {
+      setError("Ya existe una página con ese nombre/slug. Usa otro título.");
       return;
     }
 
@@ -82,16 +119,18 @@ export default function PagesManager({ portfolioData, setPortfolioData, onSave, 
     setError(null);
     setSuccessMsg(null);
 
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
     const newPage = {
-      uid: Date.now().toString(),
-      id: Date.now().toString(),
-      title: title.trim(),
-      slug: slug.trim(),
+      uid: uniqueId,
+      id: uniqueId,
+      title: trimmedTitle,
+      slug: trimmedSlug,
       type: pageType,
       showOnHome: true,
       layout: "row",
       items: [],
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
 
     const updatedPages = [...localPages, newPage];
@@ -104,12 +143,35 @@ export default function PagesManager({ portfolioData, setPortfolioData, onSave, 
     setShowForm(false);
   };
 
+  const handleReorderPages = async (newPages) => {
+    pagesRef.current = newPages;
+    setPortfolioData((prev) => ({ ...prev, pages: newPages }));
+
+    const nextSignature = getPagesOrderSignature(newPages);
+    if (nextSignature === latestOrderRef.current) {
+      return;
+    }
+
+    latestOrderRef.current = nextSignature;
+    await syncAndSave(newPages);
+  };
+
+  const pagesListKey = localPages.map((p) => p?.id || p?.uid || p?.slug).join(",");
+
   return (
     <div className="max-w-2xl mx-auto bg-transparent border-none md:rounded-2xl md:p-6 space-y-6 text-slate-900 font-['Poppins']">
       <Title title="Crear Página" />
 
-      {error && <p className="text-xs text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-100">{error}</p>}
-      {successMsg && <p className="text-xs text-emerald-600 bg-emerald-50 p-3 rounded-xl border border-emerald-100">{successMsg}</p>}
+      {error && (
+        <p className="text-xs text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-100">
+          {error}
+        </p>
+      )}
+      {successMsg && (
+        <p className="text-xs text-emerald-600 bg-emerald-50 p-3 rounded-xl border border-emerald-100">
+          {successMsg}
+        </p>
+      )}
 
       <div ref={formRef} className="space-y-3">
         {!showForm && (
@@ -122,12 +184,23 @@ export default function PagesManager({ portfolioData, setPortfolioData, onSave, 
           </button>
         )}
 
-        <div className={`grid transition-all duration-300 ease-in-out ${showForm ? "grid-rows-[1fr] opacity-100 mb-4" : "grid-rows-[0fr] opacity-0 overflow-hidden"}`}>
+        <div
+          className={`grid transition-all duration-300 ease-in-out ${
+            showForm
+              ? "grid-rows-[1fr] opacity-100 mb-4"
+              : "grid-rows-[0fr] opacity-0 overflow-hidden"
+          }`}
+        >
           <div className="overflow-hidden space-y-2">
-            <form onSubmit={handleSubmit} className="bg-white border border-slate-300 p-5 rounded-xl space-y-4 shadow-sm">
+            <form
+              onSubmit={handleSubmit}
+              className="bg-white border border-slate-300 p-5 rounded-xl space-y-4 shadow-sm"
+            >
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-slate-700">Nombre</label>
-                <input 
+                <label className="text-sm font-medium text-slate-700">
+                  Nombre
+                </label>
+                <input
                   type="text"
                   required
                   placeholder="Nombre de la página"
@@ -138,7 +211,9 @@ export default function PagesManager({ portfolioData, setPortfolioData, onSave, 
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-slate-700">Contenido</label>
+                <label className="text-sm font-medium text-slate-700">
+                  Contenido
+                </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   {contentTypes.map((type) => {
                     const isSelected = pageType === type.id;
@@ -153,12 +228,22 @@ export default function PagesManager({ portfolioData, setPortfolioData, onSave, 
                             : "bg-slate-50/50 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
                         }`}
                       >
-                        <div className={`p-2 rounded-lg shrink-0 ${isSelected ? "bg-black text-white" : "bg-white text-slate-600 border border-slate-200"}`}>
+                        <div
+                          className={`p-2 rounded-lg shrink-0 ${
+                            isSelected
+                              ? "bg-black text-white"
+                              : "bg-white text-slate-600 border border-slate-200"
+                          }`}
+                        >
                           {type.icon}
                         </div>
                         <div className="space-y-0.5">
-                          <p className="text-xs font-semibold text-slate-900">{type.title}</p>
-                          <p className="text-[11px] text-slate-500 leading-snug">{type.description}</p>
+                          <p className="text-xs font-semibold text-slate-900">
+                            {type.title}
+                          </p>
+                          <p className="text-[11px] text-slate-500 leading-snug">
+                            {type.description}
+                          </p>
                         </div>
                       </button>
                     );
@@ -191,18 +276,25 @@ export default function PagesManager({ portfolioData, setPortfolioData, onSave, 
       </div>
 
       <div className="space-y-3 pt-2 pb-4">
-        <PagesList 
-          pages={localPages}
-          portfolioData={portfolioData}
-          setPortfolioData={setPortfolioData}
-          onSave={onSave}
-          onSelectPage={onSelectPage}
-          onReorderPages={async (newPages) => {
-            // Se llama a syncAndSave para actualizar el estado y guardarlo en la base de datos
-            await syncAndSave(newPages);
-          }}
-          emptyMessage="No hay páginas guardadas en la base de datos todavía."
-        />
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`pages_view_${pagesListKey}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.2 }}
+          >
+            <PagesList
+              pages={localPages}
+              portfolioData={portfolioData}
+              setPortfolioData={setPortfolioData}
+              onSave={onSave}
+              onSelectPage={onSelectPage}
+              onReorderPages={handleReorderPages}
+              emptyMessage="No hay páginas guardadas en la base de datos todavía."
+            />
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

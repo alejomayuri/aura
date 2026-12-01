@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -10,6 +12,12 @@ import {
   doc,
   updateDoc,
 } from "firebase/firestore";
+import ImageLightbox from "./ImageLightbox";
+
+function isAdminRoute() {
+  if (typeof window === "undefined") return false;
+  return window.location.pathname.includes("/admin");
+}
 
 async function resolvePortfolioDocId(portfolioData, providedDocId, portfolioSlug) {
   if (providedDocId) return providedDocId;
@@ -42,7 +50,9 @@ async function trackImageClick(
   galleryId,
   clickedImg
 ) {
-  if (!page?.id || !clickedImg || typeof window === "undefined") return;
+  if (!page?.id || !clickedImg || typeof window === "undefined" || isAdminRoute()) {
+    return;
+  }
 
   try {
     const docId = await resolvePortfolioDocId(
@@ -134,6 +144,10 @@ export default function ImagePageCard({
   blockColor,
   textColor,
 }) {
+  const [selectedImage, setSelectedImage] = useState(null);
+  const pathname = usePathname();
+  const isAdmin = Boolean(pathname?.includes("/admin")) || isAdminRoute();
+
   const cardLayout = page.layout || layout || "row";
 
   // 1. Obtenemos y filtramos solo las imágenes que están activas (isActive !== false) adjuntando su galleryId
@@ -156,14 +170,17 @@ export default function ImagePageCard({
 
   const handleImageItemClick = (e, img) => {
     e.stopPropagation();
-    void trackImageClick(
-      portfolioData,
-      portfolioDocId,
-      portfolioSlug,
-      page,
-      img._galleryId,
-      img
-    );
+    setSelectedImage(img);
+    if (!isAdmin) {
+      void trackImageClick(
+        portfolioData,
+        portfolioDocId,
+        portfolioSlug,
+        page,
+        img._galleryId,
+        img
+      );
+    }
   };
 
   // Layout "row": hasta 3 imágenes activas en cuadrícula cuadrada
@@ -257,6 +274,12 @@ export default function ImagePageCard({
           </div>
         )}
       </div>
+
+      <ImageLightbox
+        image={selectedImage}
+        fallbackAlt={page.title || "Detalle"}
+        onClose={() => setSelectedImage(null)}
+      />
     </>
   );
 }

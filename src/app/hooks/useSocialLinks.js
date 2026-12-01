@@ -1,5 +1,14 @@
 import { useState, useMemo } from "react";
 
+function buildDeterministicUid(link, index) {
+  const seed = `${index}-${link?.createdAt || ""}-${link?.url || ""}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return `social-${index}-${hash.toString(36)}`;
+}
+
 export function useSocialLinks(portfolioData, setPortfolioData, onSave) {
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
   const [showAddSocialForm, setShowAddSocialForm] = useState(false);
@@ -8,18 +17,23 @@ export function useSocialLinks(portfolioData, setPortfolioData, onSave) {
 
   const stableLinks = useMemo(() => {
     const links = portfolioData?.socialLinks || [];
-    return links.map(link => ({
+    return links.map((link, index) => ({
       ...link,
-      uid: link.id || link.uid || link.url
+      uid: link.id || link.uid || buildDeterministicUid(link, index),
     }));
   }, [portfolioData?.socialLinks]);
 
   const socialPosition = portfolioData?.socialPosition || "bottom";
 
   const handleAddLink = async () => {
-    if (!newLinkUrl.trim()) return;
-    
-    const newLink = { uid: Date.now().toString(), url: newLinkUrl.trim(), enabled: true };
+    const trimmedUrl = newLinkUrl.trim();
+    if (!trimmedUrl) return;
+
+    const newLink = {
+      uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      url: trimmedUrl,
+      enabled: true,
+    };
     const updatedLinks = [...stableLinks, newLink];
     const updatedData = { ...portfolioData, socialLinks: updatedLinks };
 
@@ -36,8 +50,18 @@ export function useSocialLinks(portfolioData, setPortfolioData, onSave) {
     }
   };
 
-  const handleReorder = async (newSocialLinks) => {
-    const updatedData = { ...portfolioData, socialLinks: newSocialLinks };
+  // Solo actualiza el estado local durante el arrastre; se persiste al soltar en onDragEndSave
+  const handleReorder = (newSocialLinks) => {
+    setPortfolioData((prev) => ({
+      ...prev,
+      socialLinks: newSocialLinks,
+    }));
+  };
+
+  // Persiste el orden final una sola vez al terminar de arrastrar
+  const handleDragEndSave = async (orderedLinks) => {
+    const linksToSave = orderedLinks || stableLinks;
+    const updatedData = { ...portfolioData, socialLinks: linksToSave };
     setPortfolioData(updatedData);
 
     if (typeof onSave === "function") {
@@ -50,6 +74,10 @@ export function useSocialLinks(portfolioData, setPortfolioData, onSave) {
   };
 
   const handleChangeSocialPosition = async (position) => {
+    if (position === socialPosition) {
+      return;
+    }
+
     const updatedData = {
       ...portfolioData,
       socialLinks: stableLinks,
@@ -86,6 +114,7 @@ export function useSocialLinks(portfolioData, setPortfolioData, onSave) {
     socialPosition,
     handleAddLink,
     handleReorder,
+    handleDragEndSave,
     handleChangeSocialPosition,
     handleCloseSocialModal,
   };

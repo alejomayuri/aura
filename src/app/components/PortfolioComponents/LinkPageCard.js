@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -10,6 +11,11 @@ import {
   doc,
   updateDoc,
 } from "firebase/firestore";
+
+function isAdminRoute() {
+  if (typeof window === "undefined") return false;
+  return window.location.pathname.includes("/admin");
+}
 
 async function resolvePortfolioDocId(portfolioData, providedDocId) {
   if (providedDocId) return providedDocId;
@@ -33,7 +39,9 @@ function getLinkSessionKey(docId, pageId, clickedLink) {
 }
 
 async function trackLinkClick(portfolioData, portfolioDocId, page, clickedLink) {
-  if (!page?.id || !clickedLink || typeof window === "undefined") return;
+  if (!page?.id || !clickedLink || typeof window === "undefined" || isAdminRoute()) {
+    return;
+  }
 
   try {
     const docId = await resolvePortfolioDocId(portfolioData, portfolioDocId);
@@ -120,9 +128,13 @@ export default function LinkPageCard({
   textColor,
   home = false,
 }) {
+  const pathname = usePathname();
+  const isAdmin = Boolean(pathname?.includes("/admin")) || isAdminRoute();
+
   if (!page?.items || page.items.length === 0) return null;
 
   const handleLinkClick = (link) => {
+    if (isAdmin) return;
     void trackLinkClick(portfolioData, portfolioDocId, page, link);
   };
 
