@@ -11,6 +11,7 @@ import ImagePageEditor from "@/app/components/ImagePageEditor";
 import LinkPageEditor from "@/app/components/LinkPageEditor";
 import AudioPageEditor from "@/app/components/AudioPageEditor";
 import StorePageEditor from "@/app/components/StorePageEditor";
+import VideoPageEditor from "@/app/components/VideoPageEditor";
 import PagePreview from "@/app/components/PagePreview";
 import MyLightjaus from "@/app/components/MyLightjaus";
 import Settings from "@/app/components/Settings";
@@ -201,6 +202,18 @@ export default function AdminDashboard() {
           selectedPage &&
           selectedPage.type === "store" && (
             <StorePageEditor
+              portfolioData={portfolioData}
+              selectedPageId={selectedSubPageId}
+              updatePortfolio={updatePortfolio}
+              onSave={handleSave}
+            />
+          )}
+
+        {activeTab !== "design" &&
+          activeTab !== "settings" &&
+          selectedPage &&
+          selectedPage.type === "video" && (
+            <VideoPageEditor
               portfolioData={portfolioData}
               selectedPageId={selectedSubPageId}
               updatePortfolio={updatePortfolio}

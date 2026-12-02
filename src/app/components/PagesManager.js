@@ -6,6 +6,11 @@ import Title from "./AdminFormsComponents/Title";
 import PagesList from "./AdminFormsComponents/PagesList";
 import { contentTypes } from "@/app/config/contentTypes";
 
+const DEFAULT_PAGE_TYPE =
+  contentTypes.find((t) => t.id === "image")?.id ||
+  contentTypes[0]?.id ||
+  "image";
+
 function buildSlug(value) {
   return value
     .toLowerCase()
@@ -31,7 +36,7 @@ export default function PagesManager({
 }) {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
-  const [pageType, setPageType] = useState("image");
+  const [pageType, setPageType] = useState(DEFAULT_PAGE_TYPE);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
@@ -130,6 +135,7 @@ export default function PagesManager({
       showOnHome: true,
       layout: "row",
       items: [],
+      ...(pageType === "video" ? { videos: [] } : {}),
       createdAt: new Date().toISOString(),
     };
 
@@ -139,7 +145,7 @@ export default function PagesManager({
     setLoading(false);
     setTitle("");
     setSlug("");
-    setPageType("image");
+    setPageType(DEFAULT_PAGE_TYPE);
     setShowForm(false);
   };
 
