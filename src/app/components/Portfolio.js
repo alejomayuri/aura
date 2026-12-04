@@ -6,6 +6,7 @@ import ImagePageCard from "@/app/components/PortfolioComponents/ImagePageCard";
 import LinkPageCard from "@/app/components/PortfolioComponents/LinkPageCard";
 import SoundPreview from "@/app/components/PortfolioComponents/SoundPreview";
 import StorePreview from "./PortfolioComponents/StorePreview";
+import VideoPreview from "./PortfolioComponents/VideoPreview";
 
 export default function Portfolio({ portfolioData, template }) {
   const currentTemplate = template || portfolioData?.template || "minimal";
@@ -84,6 +85,26 @@ export default function Portfolio({ portfolioData, template }) {
                     textColor={portfolioData.colors?.textColor}
                     titleColor={portfolioData?.colors?.titleColor}
                     iconsColor={portfolioData?.colors?.iconsColor}
+                    styles={styles}
+                  />
+                </div>
+              );
+            }
+
+            {/* Renderizado para páginas tipo VIDEO en el home */}
+            if (page.type === "video") {
+              return (
+                <div key={page.id} className="space-y-2">
+                  <VideoPreview
+                    page={page}
+                    home={true}
+                    portfolioData={portfolioData}
+                    portfolioDocId={portfolioData.id}
+                    blockColor={portfolioData?.colors?.secondaryColor}
+                    primaryColor={portfolioData?.colors?.primaryColor}
+                    textColor={portfolioData.colors?.textColor}
+                    titleColor={portfolioData?.colors?.titleColor}
+                    socialColor={portfolioData?.colors?.socialColor}
                     styles={styles}
                   />
                 </div>

@@ -5,7 +5,8 @@ import PortfolioLayout from "@/app/components/PortfolioLayout";
 import ImageGalleryView from "@/app/components/PortfolioComponents/ImageGalleryView";
 import LinkPageCard from "./PortfolioComponents/LinkPageCard";
 import SoundPreview from "./PortfolioComponents/SoundPreview";
-import StorePreview from "./PortfolioComponents/StorePreview"; // <-- Importamos tu componente StorePreview
+import StorePreview from "./PortfolioComponents/StorePreview";
+import VideoPreview from "./PortfolioComponents/VideoPreview";
 
 export default function PagePreview({ page, portfolioData }) {
   const currentTemplate = portfolioData?.template || "minimal";
@@ -67,7 +68,6 @@ export default function PagePreview({ page, portfolioData }) {
         </div>
       )}
 
-      {/* Muestra para página tipo STORE (Tienda de productos) */}
       {page.type === "store" && (
         <div className="px-4">
           <StorePreview 
@@ -85,8 +85,25 @@ export default function PagePreview({ page, portfolioData }) {
         </div>
       )}
 
+      {page.type === "video" && (
+        <div className="px-4">
+          <VideoPreview
+            page={page}
+            portfolioData={portfolioData}
+            portfolioDocId={portfolioData.id}
+            blockColor={portfolioData?.colors?.secondaryColor}
+            primaryColor={portfolioData?.colors?.primaryColor}
+            secondaryColor={portfolioData?.colors?.secondaryColor}
+            textColor={portfolioData.colors?.textColor}
+            titleColor={portfolioData?.colors?.titleColor}
+            socialColor={portfolioData?.colors?.socialColor}
+            styles={styles}
+          />
+        </div>
+      )}
+
       {/* Tipos en desarrollo (otros tipos restantes) */}
-      {page.type !== "link" && page.type !== "image" && page.type !== "audio" && page.type !== "sound" && page.type !== "store" && (
+      {page.type !== "link" && page.type !== "image" && page.type !== "audio" && page.type !== "sound" && page.type !== "store" && page.type !== "video" && (
         <div className="text-center py-10 opacity-50 text-xs italic">
           Vista previa para contenido tipo {page.type} en desarrollo...
         </div>
